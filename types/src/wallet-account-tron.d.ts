@@ -6,6 +6,7 @@ export default class WalletAccountTron extends WalletAccountReadOnlyTron impleme
      * @overload
      * @param {ISignerTron} signer - The tron signer, derived to an account path.
      * @param {TronWalletConfig & SignerOptions} [config] - The configuration object.
+     * @throws {ValueError} If the 'provider' option is set to an empty list.
      */
     constructor(signer: ISignerTron, config?: TronWalletConfig & SignerOptions);
     /**
@@ -16,6 +17,7 @@ export default class WalletAccountTron extends WalletAccountReadOnlyTron impleme
      * @param {string} path - The BIP-44 derivation path, relative to "m/44'/195'" (e.g. "0'/0/0").
      * @param {TronWalletConfig} [config] - The configuration object.
      * @throws {ValueError} If the seed or the path is not valid.
+     * @throws {ValueError} If the 'provider' option is set to an empty list.
      * @see https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki
      */
     constructor(seed: string | Uint8Array, path: string, config?: TronWalletConfig);
@@ -26,6 +28,7 @@ export default class WalletAccountTron extends WalletAccountReadOnlyTron impleme
      * @param {string | Uint8Array} seed - A BIP-39 mnemonic seed phrase, or a raw BIP-32 master seed (16-64 bytes).
      * @param {TronWalletConfig} [config] - The configuration object.
      * @throws {ValueError} If the seed is not a valid seed or BIP-39 seed phrase.
+     * @throws {ValueError} If the 'provider' option is set to an empty list.
      * @see https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki
      */
     constructor(seed: string | Uint8Array, config?: TronWalletConfig);
@@ -37,6 +40,7 @@ export default class WalletAccountTron extends WalletAccountReadOnlyTron impleme
      * @param {TronWalletConfig} [config] - The configuration object.
      * @returns {WalletAccountTron} The wallet account.
      * @throws {ValueError} If the private key is not valid.
+     * @throws {ValueError} If the 'provider' option is set to an empty list.
      */
     static fromPrivateKey(privateKey: string | Uint8Array, config?: TronWalletConfig): WalletAccountTron;
     /**
@@ -93,6 +97,7 @@ export default class WalletAccountTron extends WalletAccountReadOnlyTron impleme
      *
      * @param {TronTransaction} tx - The transaction to sign.
      * @returns {Promise<TronSignedTransaction>} The signed transaction.
+     * @throws {ValueError} If the transaction is not valid, or is not owned by the account.
      * @throws {DisposalError} If the wallet account has been disposed.
      * @throws {MaximumFeeExceededError} If the transaction's cost exceeds the maximum transaction fee option.
      * @throws {ProviderRequiredError} If the wallet is not connected to tron web.
@@ -104,6 +109,7 @@ export default class WalletAccountTron extends WalletAccountReadOnlyTron impleme
      *
      * @param {TronTransaction | TronSignedTransaction} tx - The transaction, or a signed transaction.
      * @returns {Promise<Omit<TransactionResult, 'hash'> & TronActivationFee>} The transaction's quotes.
+     * @throws {ValueError} If the transaction is not valid.
      * @throws {ProviderRequiredError} If the wallet is not connected to tron web.
      * @throws {AssertionError} If the node's latest block is too far ahead of the device clock.
      */
@@ -114,6 +120,7 @@ export default class WalletAccountTron extends WalletAccountReadOnlyTron impleme
      *
      * @param {TronTransaction | TronSignedTransaction} tx - The transaction, or a signed transaction.
      * @returns {Promise<TransactionResult & TronActivationFee>} The transaction's result.
+     * @throws {ValueError} If the transaction is not valid, or is not owned by the account.
      * @throws {DisposalError} If the wallet account has been disposed.
      * @throws {MaximumFeeExceededError} If the transaction's cost exceeds the maximum transaction fee option.
      * @throws {ProviderRequiredError} If the wallet is not connected to tron web.

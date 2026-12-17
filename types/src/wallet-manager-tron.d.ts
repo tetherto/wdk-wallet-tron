@@ -26,6 +26,7 @@ export default class WalletManagerTron extends WalletManager<ISignerTron> {
      * @param {ISignerTron} signer - The default root signer.
      * @param {TronWalletConfig} [config] - The configuration object.
      * @throws {InvalidSignerError} If the default signer does not support account derivation.
+     * @throws {ValueError} If the 'provider' option is set to an empty list.
      */
     constructor(signer: ISignerTron, config?: TronWalletConfig);
     /**
@@ -38,6 +39,7 @@ export default class WalletManagerTron extends WalletManager<ISignerTron> {
      * @param {string | Uint8Array} seed - A BIP-39 mnemonic seed phrase, or a raw BIP-32 master seed (16-64 bytes).
      * @param {TronWalletConfig} [config] - The configuration object.
      * @throws {ValueError} If the seed is not a valid seed or BIP-39 seed phrase.
+     * @throws {ValueError} If the 'provider' option is set to an empty list.
      */
     constructor(seed: string | Uint8Array, config?: TronWalletConfig);
     /**
