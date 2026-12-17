@@ -139,6 +139,7 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
    *
    * @param {string} address - The account's address.
    * @param {Omit<TronWalletConfig, 'transferMaxFee' | 'transactionMaxFee'>} [config] - The configuration object.
+   * @throws {ValueError} If the 'provider' option is set to an empty list.
    */
   constructor (address, config = {}) {
     super(address, config)
@@ -247,6 +248,7 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
    *
    * @param {TronTransaction} tx - The transaction.
    * @returns {Promise<Omit<TransactionResult, 'hash'> & TronActivationFee>} The transaction's quotes.
+   * @throws {ValueError} If the transaction is not valid.
    * @throws {ProviderRequiredError} If the wallet is not connected to tron web.
    * @throws {AssertionError} If the node's latest block is too far ahead of the device clock.
    */
@@ -391,6 +393,7 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
    *
    * @param {Omit<TronWalletConfig, 'transferMaxFee' | 'transactionMaxFee'>} config - The read-only wallet account configuration.
    * @returns {TronWeb | undefined} The initialized tron web provider.
+   * @throws {ValueError} If the 'provider' option is set to an empty list.
    */
   static initializeProvider (config) {
     const { provider, retries = 3 } = config
@@ -399,7 +402,7 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
 
     if (Array.isArray(provider)) {
       if (!provider.length) {
-        throw new Error("The 'provider' option cannot be set to an empty list.")
+        throw new ValueError("The 'provider' option cannot be set to an empty list.")
       }
 
       const fullNodeFailover = new FailoverProvider({ retries })
@@ -468,7 +471,7 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
    * @protected
    * @param {TronTransaction} tx - The transaction.
    * @returns {Promise<Transaction>} The unsigned tron web transaction.
-   * @throws {Error} If the transaction is invalid.
+   * @throws {ValueError} If the transaction is not valid.
    * @throws {AssertionError} If the node's latest block is too far ahead of the device clock.
    */
   async _buildTransaction (tx) {
@@ -495,7 +498,7 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
       return await this._tronWeb.transactionBuilder.sendTrx(to, value, address, { blockHeader: await this._getBlockHeader() })
     }
 
-    throw new Error('Invalid transaction.')
+    throw new ValueError('Invalid transaction.')
   }
 
   /**

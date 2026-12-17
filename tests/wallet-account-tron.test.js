@@ -171,6 +171,11 @@ describe('WalletAccountTron', () => {
         .toThrow(expect.objectContaining({ constructor: ValueError, message: 'The derivation path is not a valid BIP-32 path.' }))
     })
 
+    test('should throw if the provider option is an empty list', () => {
+      expect(() => { new WalletAccountTron(SEED_PHRASE, "0'/0/0", { provider: [] }) })
+        .toThrow(expect.objectContaining({ constructor: ValueError, message: "The 'provider' option cannot be set to an empty list." }))
+    })
+
     test('should default to the first account if only a seed and a config are given', async () => {
       const account = new WalletAccountTron(SEED_PHRASE, { provider: 'https://tron.web.provider/' })
 
@@ -650,14 +655,14 @@ describe('WalletAccountTron', () => {
       }
 
       await expect(account.signTransaction(tamperedTx))
-        .rejects.toThrow('The transaction id does not match its raw data.')
+        .rejects.toThrow(expect.objectContaining({ constructor: ValueError, message: 'The transaction id does not match its raw data.' }))
     })
 
     test('should throw if a prebuilt transaction omits raw data', async () => {
       const txIdOnly = { txID: 'deadbeef'.repeat(8) }
 
       await expect(account.signTransaction(txIdOnly))
-        .rejects.toThrow('The transaction id does not match its raw data.')
+        .rejects.toThrow(expect.objectContaining({ constructor: ValueError, message: 'The transaction id does not match its raw data.' }))
     })
 
     test('should throw for a prebuilt transaction that omits txID', async () => {
@@ -667,7 +672,7 @@ describe('WalletAccountTron', () => {
       }
 
       await expect(account.signTransaction(withoutTxID))
-        .rejects.toThrow('Invalid transaction.')
+        .rejects.toThrow(expect.objectContaining({ constructor: ValueError, message: 'Invalid transaction.' }))
     })
 
     test('should refuse a prebuilt transaction that names no owner', async () => {
@@ -677,7 +682,7 @@ describe('WalletAccountTron', () => {
       })
 
       await expect(account.signTransaction(tx))
-        .rejects.toThrow('The transaction owner does not match the wallet account address.')
+        .rejects.toThrow(expect.objectContaining({ constructor: ValueError, message: 'The transaction owner does not match the wallet account address.' }))
     })
 
     test('should refuse a prebuilt transaction whose owner is empty', async () => {
@@ -688,7 +693,7 @@ describe('WalletAccountTron', () => {
       })
 
       await expect(account.signTransaction(tx))
-        .rejects.toThrow('The transaction owner does not match the wallet account address.')
+        .rejects.toThrow(expect.objectContaining({ constructor: ValueError, message: 'The transaction owner does not match the wallet account address.' }))
     })
   })
 
@@ -726,7 +731,7 @@ describe('WalletAccountTron', () => {
       }
 
       await expect(account.sendTransaction(tamperedTx))
-        .rejects.toThrow('The transaction id does not match its raw data.')
+        .rejects.toThrow(expect.objectContaining({ constructor: ValueError, message: 'The transaction id does not match its raw data.' }))
 
       expect(sendRawTransactionMock).not.toHaveBeenCalled()
     })
@@ -926,7 +931,7 @@ describe('WalletAccountTron', () => {
       }
 
       await expect(account.sendTransaction(PREBUILT))
-        .rejects.toThrow('The transaction owner does not match the wallet account address.')
+        .rejects.toThrow(expect.objectContaining({ constructor: ValueError, message: 'The transaction owner does not match the wallet account address.' }))
       expect(sendRawTransactionMock).not.toHaveBeenCalled()
     })
 
