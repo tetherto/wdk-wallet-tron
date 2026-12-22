@@ -76,6 +76,44 @@ describe('WalletAccountReadOnlyTron', () => {
     })
   })
 
+  describe('config', () => {
+    test('should return the configuration of the account', () => {
+      const CONFIG = { provider: 'https://tron.web.provider/', retries: 2 }
+
+      const account = new WalletAccountReadOnlyTron(ADDRESS, CONFIG)
+
+      expect(account.config).toBe(CONFIG)
+    })
+  })
+
+  describe('blockchainType', () => {
+    test('should return "tron"', () => {
+      expect(account.blockchainType).toBe('tron')
+    })
+  })
+
+  describe('provider', () => {
+    test('should return the tron web instance of the account', () => {
+      const tronWeb = new TronWeb({ fullHost: 'https://tron.web.provider/' })
+
+      const account = new WalletAccountReadOnlyTron(ADDRESS, { provider: tronWeb })
+
+      expect(account.provider).toBe(tronWeb)
+    })
+
+    test('should return undefined if the account is not connected to a provider', () => {
+      const account = new WalletAccountReadOnlyTron(ADDRESS)
+
+      expect(account.provider).toBeUndefined()
+    })
+  })
+
+  describe('isFullAccount', () => {
+    test('should return false', () => {
+      expect(account.isFullAccount()).toBe(false)
+    })
+  })
+
   describe('verify', () => {
     const MESSAGE = 'Dummy message to sign.'
     const SIGNATURE = '0x67b1e4bb9a9b070cd60776ceab1ff4d7c4d4997bb5b4a71757da646f75d847e6600c22d8d83caa13d42c33099f75ba5ec30390467392aa78a3e5319da6c30e291b'

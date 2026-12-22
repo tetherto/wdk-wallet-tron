@@ -1,4 +1,86 @@
-export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
+/** @interface */
+export interface IWalletAccountReadOnlyTron extends IWalletAccountReadOnly {
+    /**
+     * The type of blockchain the account interacts with (e.g., 'evm', 'bitcoin', 'solana').
+     *
+     * @type {'tron'}
+     */
+    get blockchainType(): "tron";
+    /**
+     * Returns true if the account also includes signing operations.
+     *
+     * @returns {this is IWalletAccountTron} True if the account also includes signing operations.
+     */
+    isFullAccount(): this is IWalletAccountTron;
+    /**
+     * Returns the remaining amount of a TRC-20 token that a spender is allowed to spend on behalf of the account.
+     *
+     * @param {string} tokenAddress - The smart contract address of the token.
+     * @param {string} spender - The spender's address.
+     * @returns {Promise<bigint>} The allowance (in base unit).
+     * @throws {ProviderRequiredError} If the wallet is not connected to tron web.
+     */
+    getAllowance(tokenAddress: string, spender: string): Promise<bigint>;
+    /**
+     * Returns a transaction's receipt.
+     *
+     * @deprecated Use {@link getTransaction} instead, which returns a normalized, finality-based receipt. The raw tron receipt remains available on its `receipt` property.
+     * @param {string} hash - The transaction's hash.
+     * @returns {Promise<TronTransactionReceipt | null>} The receipt, or null if the transaction has not been included in a block yet.
+     * @throws {ValueError} If the hash is not valid.
+     * @throws {ProviderRequiredError} If the method requires a provider.
+     * @throws {ProviderError} If the provider fails to fetch the transaction's receipt.
+     */
+    getTransactionReceipt(hash: string): Promise<TronTransactionReceipt | null>;
+    /**
+     * Returns a normalized, finality-based receipt for a transaction.
+     *
+     * @param {string} hash - The transaction's hash.
+     * @returns {Promise<TransactionReceipt & TronTransactionDetails>} The normalized receipt.
+     * @throws {ValueError} If the hash is not a valid identifier.
+     * @throws {NoSuchElementError} If no transaction has been found for the given hash.
+     * @throws {ProviderRequiredError} If the method requires a provider.
+     * @throws {ProviderError} If the provider fails to fetch the transaction.
+     */
+    getTransaction(hash: string): Promise<TransactionReceipt & TronTransactionDetails>;
+    /**
+     * Blocks until a transaction reaches a terminal state (the requested finality target or `dropped`), or times out.
+     *
+     * @param {string} hash - The transaction's hash.
+     * @param {WaitForTransactionOptions} [options] - The wait options.
+     * @returns {Promise<TransactionReceipt & TronTransactionDetails>} The terminal receipt: the finality target reached (inspect `success` to tell success from revert), or `dropped`.
+     * @throws {ValueError} If the hash is not a valid identifier.
+     * @throws {ProviderRequiredError} If the method requires a provider.
+     * @throws {ProviderError} If the provider fails to fetch the transaction.
+     * @throws {TimeoutError} If the operation times out.
+     */
+    waitForTransaction(hash: string, options?: WaitForTransactionOptions): Promise<TransactionReceipt & TronTransactionDetails>;
+    /**
+     * Quotes the costs of a send transaction operation.
+     *
+     * @param {TronTransaction} tx - The transaction.
+     * @returns {Promise<Omit<TransactionResult, 'hash'> & TronActivationFee>} The transaction's quotes.
+     * @throws {ValueError} If the transaction is not valid.
+     * @throws {ProviderRequiredError} If the method requires a provider.
+     * @throws {ProviderError} If the provider fails to estimate the costs of the transaction.
+     * @throws {TransactionError} If the transaction fails with an error.
+     */
+    quoteSendTransaction(tx: TronTransaction): Promise<Omit<TransactionResult, "hash"> & TronActivationFee>;
+    /**
+     * Quotes the costs of a TRC-20 transfer operation.
+     *
+     * @param {TransferOptions} options - The transfer's options.
+     * @returns {Promise<Omit<TransferResult, 'hash'>>} The transfer's quotes.
+     * @throws {ValueError} If the transfer options are not valid.
+     * @throws {InvalidTokenError} If the token is not a valid TRC-20 token's address.
+     * @throws {ProviderRequiredError} If the method requires a provider.
+     * @throws {ProviderError} If the provider fails to estimate the costs of the transfer.
+     * @throws {TransferError} If the transfer fails with an error.
+     */
+    quoteTransfer(options: TransferOptions): Promise<Omit<TransferResult, "hash">>;
+}
+/** @implements {IWalletAccountReadOnlyTron} */
+export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly implements IWalletAccountReadOnlyTron {
     /**
      * Creates a new tron read-only wallet account.
      *
@@ -119,6 +201,30 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
      * @type {TronWeb | undefined}
      */
     protected _tronWeb: TronWeb | undefined;
+    /**
+     * The account's configuration.
+     *
+     * @type {Readonly<Omit<TronWalletConfig, 'transferMaxFee' | 'transactionMaxFee'>>}
+     */
+    get config(): Readonly<Omit<TronWalletConfig, "transferMaxFee" | "transactionMaxFee">>;
+    /**
+     * The type of blockchain the account interacts with (e.g., 'evm', 'bitcoin', 'solana').
+     *
+     * @type {'tron'}
+     */
+    get blockchainType(): "tron";
+    /**
+     * The provider the account uses to interact with the network. Undefined if the account isn't connected to any provider.
+     *
+     * @type {TronWeb | undefined}
+     */
+    get provider(): TronWeb | undefined;
+    /**
+     * Returns true if the account also includes signing operations.
+     *
+     * @returns {this is WalletAccountTron} True if the account also includes signing operations.
+     */
+    isFullAccount(): this is WalletAccountTron;
     /**
      * Returns whether a transaction is an already-built tron web transaction
      * (as returned by `tronWeb.transactionBuilder.*`).
@@ -250,6 +356,8 @@ export type Transaction = import("tronweb").Types.Transaction;
 export type TronTransactionReceipt = import("tronweb").Types.TransactionInfo;
 export type TransactionReceipt = import("@tetherto/wdk-wallet").TransactionReceipt;
 export type WaitForTransactionOptions = import("@tetherto/wdk-wallet").WaitForTransactionOptions;
+export type IWalletAccountTron = import("./wallet-account-tron.js").IWalletAccountTron;
+export type WalletAccountTron = import("./wallet-account-tron.js").default;
 /**
  * The tron-specific fields added to a normalized transaction receipt.
  */
@@ -382,5 +490,5 @@ export type TronContractCosts = {
      */
     bandwidthCost: bigint;
 };
-import { WalletAccountReadOnly } from '@tetherto/wdk-wallet';
+import { IWalletAccountReadOnly, WalletAccountReadOnly } from '@tetherto/wdk-wallet';
 import { TronWeb } from 'tronweb';

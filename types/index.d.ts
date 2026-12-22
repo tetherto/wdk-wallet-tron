@@ -1,6 +1,6 @@
 export { default } from "./src/wallet-manager-tron.js";
-export { default as WalletAccountReadOnlyTron } from "./src/wallet-account-read-only-tron.js";
-export { default as WalletAccountTron } from "./src/wallet-account-tron.js";
+export { default as WalletAccountReadOnlyTron, IWalletAccountReadOnlyTron } from "./src/wallet-account-read-only-tron.js";
+export { default as WalletAccountTron, IWalletAccountTron } from "./src/wallet-account-tron.js";
 export type TronTransactionReceipt = import("./src/wallet-account-read-only-tron.js").TronTransactionReceipt;
 export type TronTransactionDetails = import("./src/wallet-account-read-only-tron.js").TronTransactionDetails;
 export type FeeRates = import("@tetherto/wdk-wallet").FeeRates;

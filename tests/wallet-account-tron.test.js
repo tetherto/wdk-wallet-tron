@@ -347,6 +347,12 @@ describe('WalletAccountTron', () => {
     })
   })
 
+  describe('isFullAccount', () => {
+    test('should return true', () => {
+      expect(account.isFullAccount()).toBe(true)
+    })
+  })
+
   describe('sign', () => {
     test('should return the correct signature', async () => {
       const signature = await account.sign(MESSAGE)
