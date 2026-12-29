@@ -14,7 +14,7 @@
 
 'use strict'
 
-import { DisposalError, MaximumFeeExceededError, ProviderError, ProviderErrorReason, ProviderRequiredError } from '@tetherto/wdk-wallet'
+import { DisposalError, MaximumFeeExceededError, NotImplementedError, ProviderError, ProviderErrorReason, ProviderRequiredError } from '@tetherto/wdk-wallet'
 
 import WalletAccountReadOnlyTron from './wallet-account-read-only-tron.js'
 
@@ -31,10 +31,15 @@ import PrivateKeySignerTron from './signers/private-key-signer-tron.js'
 /** @typedef {import('@tetherto/wdk-wallet').TransactionResult} TransactionResult */
 /** @typedef {import('@tetherto/wdk-wallet').TransferOptions} TransferOptions */
 /** @typedef {import('@tetherto/wdk-wallet').TransferResult} TransferResult */
+/** @typedef {import('@tetherto/wdk-wallet').TransactionReceipt} TransactionReceipt */
+/** @typedef {import('@tetherto/wdk-wallet').WaitForTransactionOptions} WaitForTransactionOptions */
 
 /** @typedef {import('./wallet-account-read-only-tron.js').TronTransaction} TronTransaction */
 /** @typedef {import('./wallet-account-read-only-tron.js').TronWalletConfig} TronWalletConfig */
 /** @typedef {import('./wallet-account-read-only-tron.js').TronActivationFee} TronActivationFee */
+/** @typedef {import('./wallet-account-read-only-tron.js').TronTransactionReceipt} TronTransactionReceipt */
+/** @typedef {import('./wallet-account-read-only-tron.js').TronTransactionDetails} TronTransactionDetails */
+/** @typedef {import('./wallet-account-read-only-tron.js').IWalletAccountReadOnlyTron} IWalletAccountReadOnlyTron */
 
 /** @typedef {import('./signers/signer-tron.js').ISignerTron} ISignerTron */
 /** @typedef {import('./signers/signer-tron.js').TypedData} TypedData */
@@ -62,7 +67,184 @@ const DEFAULT_FEE_LIMIT_SUN = 15_000_000
  */
 const DUPLICATE_TRANSACTION_CODE = 'DUP_TRANSACTION_ERROR'
 
-/** @implements {IWalletAccount<TronSignedTransaction>} */
+/**
+ * @interface
+ * @extends {IWalletAccountReadOnlyTron}
+ * @extends {IWalletAccount<TSignedTransaction>}
+ * @template [TSignedTransaction=unknown]
+ */
+export class IWalletAccountTron {
+  /**
+   * The type of blockchain the account interacts with (e.g., 'evm', 'bitcoin', 'solana').
+   *
+   * @type {'tron'}
+   */
+  get blockchainType () {
+    throw new NotImplementedError('blockchainType')
+  }
+
+  /**
+   * Returns true if the account also includes signing operations.
+   *
+   * @returns {this is IWalletAccountTron} True if the account also includes signing operations.
+   */
+  isFullAccount () {
+    throw new NotImplementedError('isFullAccount()')
+  }
+
+  /**
+   * Signs typed data according to TIP-712.
+   *
+   * @param {TypedData} typedData - The typed data to sign.
+   * @returns {Promise<string>} The signature, as a 0x-prefixed 65-byte hex string (r ‖ s ‖ v, with v in {27, 28}).
+   * @throws {DisposalError} If the wallet account has been disposed.
+   */
+  async signTypedData (typedData) {
+    throw new NotImplementedError('signTypedData(typedData)')
+  }
+
+  /**
+   * Signs a transaction.
+   *
+   * @param {TronTransaction} tx - The transaction to sign.
+   * @returns {Promise<TSignedTransaction>} The signed transaction.
+   * @throws {ValueError} If the transaction is not valid.
+   * @throws {DisposalError} If the account has been disposed.
+   */
+  async signTransaction (tx) {
+    throw new NotImplementedError('signTransaction(tx)')
+  }
+
+  /**
+   * Sends a transaction.
+   *
+   * @param {TronTransaction | TSignedTransaction} tx - The transaction, or a signed transaction.
+   * @returns {Promise<TransactionResult & TronActivationFee>} The transaction's result.
+   * @throws {ValueError} If the transaction is not valid.
+   * @throws {ProviderRequiredError} If the method requires a provider.
+   * @throws {ProviderError} If the provider fails to perform the transaction.
+   * @throws {TransactionError} If the transaction fails with an error.
+   * @throws {MaximumFeeExceededError} If the costs of the transaction exceed the transaction max. fee option.
+   * @throws {DisposalError} If the account has been disposed.
+   */
+  async sendTransaction (tx) {
+    throw new NotImplementedError('sendTransaction(tx)')
+  }
+
+  /**
+   * Quotes the costs of a send transaction operation.
+   *
+   * @param {TronTransaction | TSignedTransaction} tx - The transaction, or a signed transaction.
+   * @returns {Promise<Omit<TransactionResult, 'hash'> & TronActivationFee>} The transaction's quotes.
+   * @throws {ValueError} If the transaction is not valid.
+   * @throws {ProviderRequiredError} If the method requires a provider.
+   * @throws {ProviderError} If the provider fails to estimate the costs of the transaction.
+   * @throws {TransactionError} If the transaction fails with an error.
+   */
+  async quoteSendTransaction (tx) {
+    throw new NotImplementedError('quoteSendTransaction(tx)')
+  }
+
+  /**
+   * Quotes the costs of a TRC-20 transfer operation.
+   *
+   * @param {TransferOptions} options - The transfer's options.
+   * @returns {Promise<Omit<TransferResult, 'hash'>>} The transfer's quotes.
+   * @throws {ValueError} If the transfer options are not valid.
+   * @throws {InvalidTokenError} If the token is not a valid TRC-20 token's address.
+   * @throws {ProviderRequiredError} If the method requires a provider.
+   * @throws {ProviderError} If the provider fails to estimate the costs of the transfer.
+   * @throws {TransferError} If the transfer fails with an error.
+   */
+  async quoteTransfer (options) {
+    throw new NotImplementedError('quoteTransfer(options)')
+  }
+
+  /**
+   * Transfers a TRC-20 token to another address.
+   *
+   * @param {TransferOptions} options - The transfer's options.
+   * @returns {Promise<TransferResult>} The transfer's result.
+   * @throws {ValueError} If the transfer options are not valid.
+   * @throws {InvalidTokenError} If the token is not a valid TRC-20 token's address.
+   * @throws {ProviderRequiredError} If the method requires a provider.
+   * @throws {ProviderError} If the provider fails to perform the transfer.
+   * @throws {TransferError} If the transfer fails with an error.
+   * @throws {MaximumFeeExceededError} If the costs of the transfer exceed the transfer max. fee option.
+   * @throws {DisposalError} If the account has been disposed.
+   */
+  async transfer (options) {
+    throw new NotImplementedError('transfer(options)')
+  }
+
+  /**
+   * Approves a specific amount of a TRC-20 token to a spender.
+   *
+   * @param {ApproveOptions} options - The approve options.
+   * @returns {Promise<TransactionResult & TronActivationFee>} The transaction's result.
+   * @throws {DisposalError} If the wallet account has been disposed.
+   * @throws {MaximumFeeExceededError} If the transaction's cost exceeds the maximum transaction fee option.
+   * @throws {ProviderRequiredError} If the wallet is not connected to tron web.
+   * @throws {ProviderError} If the node refuses to broadcast the transaction.
+   */
+  async approve (options) {
+    throw new NotImplementedError('approve(options)')
+  }
+
+  /**
+   * Returns a transaction's receipt.
+   *
+   * @deprecated Use {@link getTransaction} instead, which returns a normalized, finality-based receipt. The raw tron receipt remains available on its `receipt` property.
+   * @param {string} hash - The transaction's hash.
+   * @returns {Promise<TronTransactionReceipt | null>} The receipt, or null if the transaction has not been included in a block yet.
+   * @throws {ValueError} If the hash is not valid.
+   * @throws {ProviderRequiredError} If the method requires a provider.
+   * @throws {ProviderError} If the provider fails to fetch the transaction's receipt.
+   */
+  async getTransactionReceipt (hash) {
+    throw new NotImplementedError('getTransactionReceipt(hash)')
+  }
+
+  /**
+   * Returns a normalized, finality-based receipt for a transaction.
+   *
+   * @param {string} hash - The transaction's hash.
+   * @returns {Promise<TransactionReceipt & TronTransactionDetails>} The normalized receipt.
+   * @throws {ValueError} If the hash is not a valid identifier.
+   * @throws {NoSuchElementError} If no transaction has been found for the given hash.
+   * @throws {ProviderRequiredError} If the method requires a provider.
+   * @throws {ProviderError} If the provider fails to fetch the transaction.
+   */
+  async getTransaction (hash) {
+    throw new NotImplementedError('getTransaction(hash)')
+  }
+
+  /**
+   * Blocks until a transaction reaches a terminal state (the requested finality target or `dropped`), or times out.
+   *
+   * @param {string} hash - The transaction's hash.
+   * @param {WaitForTransactionOptions} [options] - The wait options.
+   * @returns {Promise<TransactionReceipt & TronTransactionDetails>} The terminal receipt: the finality target reached (inspect `success` to tell success from revert), or `dropped`.
+   * @throws {ValueError} If the hash is not a valid identifier.
+   * @throws {ProviderRequiredError} If the method requires a provider.
+   * @throws {ProviderError} If the provider fails to fetch the transaction.
+   * @throws {TimeoutError} If the operation times out.
+   */
+  async waitForTransaction (hash, options) {
+    throw new NotImplementedError('waitForTransaction(hash, options)')
+  }
+
+  /**
+   * Returns a read-only copy of the account.
+   *
+   * @returns {Promise<IWalletAccountReadOnlyTron>} The read-only account.
+   */
+  async toReadOnlyAccount () {
+    throw new NotImplementedError('toReadOnlyAccount()')
+  }
+}
+
+/** @implements {IWalletAccountTron<TronSignedTransaction>} */
 export default class WalletAccountTron extends WalletAccountReadOnlyTron {
   /**
    * Creates a new tron wallet account from a signer.
@@ -114,7 +296,7 @@ export default class WalletAccountTron extends WalletAccountReadOnlyTron {
      * The tron wallet account configuration.
      *
      * @protected
-     * @type {TronWalletConfig}
+     * @type {TronWalletConfig & SignerOptions}
      */
     this._config = configuration
 
@@ -158,6 +340,15 @@ export default class WalletAccountTron extends WalletAccountReadOnlyTron {
   }
 
   /**
+   * The account's configuration.
+   *
+   * @type {Readonly<TronWalletConfig & SignerOptions>}
+   */
+  get config () {
+    return super.config
+  }
+
+  /**
    * True if the wallet account has been disposed.
    *
    * @type {boolean}
@@ -190,6 +381,15 @@ export default class WalletAccountTron extends WalletAccountReadOnlyTron {
    */
   get keyPair () {
     return this._signer.keyPair
+  }
+
+  /**
+   * Returns true if the account also includes signing operations.
+   *
+   * @returns {this is WalletAccountTron} True if the account also includes signing operations.
+   */
+  isFullAccount () {
+    return true
   }
 
   /**
