@@ -76,6 +76,13 @@ describe('WalletAccountReadOnlyTron', () => {
     })
   })
 
+  describe('constructor', () => {
+    test('should throw if the provider option is an empty list', () => {
+      expect(() => { new WalletAccountReadOnlyTron(ADDRESS, { provider: [] }) })
+        .toThrow(expect.objectContaining({ constructor: ValueError, message: "The 'provider' option cannot be set to an empty list." }))
+    })
+  })
+
   describe('verify', () => {
     const MESSAGE = 'Dummy message to sign.'
     const SIGNATURE = '0x67b1e4bb9a9b070cd60776ceab1ff4d7c4d4997bb5b4a71757da646f75d847e6600c22d8d83caa13d42c33099f75ba5ec30390467392aa78a3e5319da6c30e291b'
@@ -206,6 +213,13 @@ describe('WalletAccountReadOnlyTron', () => {
         }]
       },
       raw_data_hex: '0a' + '00'.repeat(100)
+    })
+
+    test('should throw if the transaction is not valid', async () => {
+      const { txID, ...TRANSACTION } = transferTx(RECIPIENT)
+
+      await expect(account.quoteSendTransaction(TRANSACTION))
+        .rejects.toThrow(expect.objectContaining({ constructor: ValueError, message: 'Invalid transaction.' }))
     })
 
     test('should successfully quote a tronix transfer', async () => {

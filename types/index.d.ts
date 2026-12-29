@@ -29,4 +29,4 @@ export type ApproveOptions = import("./src/wallet-account-tron.js").ApproveOptio
 export type TypedDataDomain = import("./src/signers/signer-tron.js").TypedDataDomain;
 export type TypedDataField = import("./src/signers/signer-tron.js").TypedDataField;
 export type TypedData = import("./src/signers/signer-tron.js").TypedData;
-export { DisposalError, InvalidSignerError, MaximumFeeExceededError, NoSuchElementError, ProviderRequiredError, TransferError, TransferErrorReason, UnsupportedOperationError, ValueError, WdkError, ISigner, IWalletAccount, IWalletAccountReadOnly } from "@tetherto/wdk-wallet";
+export { DisposalError, InvalidSignerError, MaximumFeeExceededError, NoSuchElementError, ProviderError, ProviderErrorReason, ProviderRequiredError, TimeoutError, TransferError, TransferErrorReason, UnsupportedOperationError, ValueError, WdkError, ISigner, IWalletAccount, IWalletAccountReadOnly } from "@tetherto/wdk-wallet";

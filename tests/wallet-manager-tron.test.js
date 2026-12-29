@@ -80,6 +80,11 @@ describe('WalletManagerTron', () => {
       expect(() => new WalletManagerTron('invalid seed phrase'))
         .toThrow('The seed phrase is invalid.')
     })
+
+    test('should throw if the provider option is an empty list', () => {
+      expect(() => new WalletManagerTron(SEED_PHRASE, { provider: [] }))
+        .toThrow(expect.objectContaining({ constructor: ValueError, message: "The 'provider' option cannot be set to an empty list." }))
+    })
   })
 
   describe('dispose', () => {
