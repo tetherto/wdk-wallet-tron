@@ -187,17 +187,16 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
      */
     protected _getFixedFeeCost(transaction: Transaction, type: string | undefined): Promise<bigint>;
     /**
-     * Returns whether a transaction is a native value transfer or `AccountCreateContract`
-     * targeting a not-yet-activated account (which incurs the account activation fee).
+     * Returns whether a transaction is a native value transfer to a not-yet-activated
+     * recipient account, or an account creation (either incurs the account activation fee).
      *
      * @protected
      * @param {string | undefined} type - The transaction's contract type.
-     * @param {{ to_address?: string, account_address?: string }} value - The transaction's contract parameter value.
+     * @param {{ to_address?: string }} value - The transaction's contract parameter value.
      * @returns {Promise<boolean>} True if the transaction activates a new account.
      */
     protected _isActivatingTransfer(type: string | undefined, value: {
         to_address?: string;
-        account_address?: string;
     }): Promise<boolean>;
     /**
      * Estimates the energy cost of a smart contract call by re-simulating it from the

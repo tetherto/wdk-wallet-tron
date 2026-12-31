@@ -612,26 +612,29 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
   }
 
   /**
-   * Returns whether a transaction is a native value transfer or `AccountCreateContract`
-   * targeting a not-yet-activated account (which incurs the account activation fee).
+   * Returns whether a transaction is a native value transfer to a not-yet-activated
+   * recipient account, or an account creation (either incurs the account activation fee).
    *
    * @protected
    * @param {string | undefined} type - The transaction's contract type.
-   * @param {{ to_address?: string, account_address?: string }} value - The transaction's contract parameter value.
+   * @param {{ to_address?: string }} value - The transaction's contract parameter value.
    * @returns {Promise<boolean>} True if the transaction activates a new account.
    */
-  async _isActivatingTransfer (type, { to_address: toAddress, account_address: accountAddress }) {
-    if (type !== 'TransferContract' && type !== 'TransferAssetContract' && type !== 'AccountCreateContract') {
+  async _isActivatingTransfer (type, { to_address: toAddress }) {
+    // The network refuses to create an account that already exists, so there is no need to look it up.
+    if (type === 'AccountCreateContract') {
+      return true
+    }
+
+    if (type !== 'TransferContract' && type !== 'TransferAssetContract') {
       return false
     }
 
-    const targetAddress = type === 'AccountCreateContract' ? accountAddress : toAddress
-
-    if (!targetAddress) {
+    if (!toAddress) {
       return false
     }
 
-    const recipientAccount = await this._tronWeb.trx.getAccount(targetAddress)
+    const recipientAccount = await this._tronWeb.trx.getAccount(toAddress)
 
     return Object.keys(recipientAccount).length === 0
   }

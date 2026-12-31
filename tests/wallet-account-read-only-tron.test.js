@@ -208,6 +208,17 @@ describe('WalletAccountReadOnlyTron', () => {
       raw_data_hex: '0a' + '00'.repeat(100)
     })
 
+    const prebuiltTx = (type, value) => ({
+      txID: 'dummy-tx-id',
+      raw_data: {
+        contract: [{
+          type,
+          parameter: { value: { owner_address: TronWeb.address.toHex(ADDRESS), ...value } }
+        }]
+      },
+      raw_data_hex: '0a' + '00'.repeat(100)
+    })
+
     test('should successfully quote a tronix transfer', async () => {
       const TRANSACTION = { to: RECIPIENT, value: 1_000_000 }
       const EXPECTED_FEE = 245_000n
@@ -343,32 +354,21 @@ describe('WalletAccountReadOnlyTron', () => {
       expect(activationFee).toBe(0n)
     })
 
-    test('should treat AccountCreateContract for a new account as activation', async () => {
-      const tx = {
-        txID: 'create-acct-tx-id',
-        raw_data: {
-          contract: [{
-            type: 'AccountCreateContract',
-            parameter: {
-              value: {
-                owner_address: TronWeb.address.toHex(ADDRESS),
-                account_address: TronWeb.address.toHex(RECIPIENT)
-              }
-            }
-          }]
-        },
-        raw_data_hex: '0a' + '00'.repeat(100)
-      }
+    test('should quote an account creation as an activation without looking the account up', async () => {
+      // 1 TRX (Activation) + 0.1 TRX (Fixed Bandwidth Burn) = 1.1 TRX = 1,100,000 SUN
+      const EXPECTED_FEE = 1_100_000n
+      const EXPECTED_ACTIVATION_FEE = 1_000_000n
+      const PREBUILT = prebuiltTx('AccountCreateContract', { account_address: TronWeb.address.toHex(RECIPIENT) })
 
-      getAccountMock.mockResolvedValue({})
       getAccountResourcesMock.mockResolvedValue({ freeNetLimit: 5000, freeNetUsed: 0, NetLimit: 0, NetUsed: 0 })
 
-      const { fee, activationFee } = await account.quoteSendTransaction(tx)
+      const { fee, activationFee } = await account.quoteSendTransaction(PREBUILT)
 
-      expect(getAccountMock).toHaveBeenCalledWith(TronWeb.address.toHex(RECIPIENT))
+      expect(getAccountResourcesMock).toHaveBeenCalledWith(ADDRESS)
+      expect(getAccountMock).not.toHaveBeenCalled()
       expect(getChainParametersMock).not.toHaveBeenCalled()
-      expect(fee).toBe(1_100_000n)
-      expect(activationFee).toBe(1_000_000n)
+      expect(fee).toBe(EXPECTED_FEE)
+      expect(activationFee).toBe(EXPECTED_ACTIVATION_FEE)
     })
 
     test.each([
