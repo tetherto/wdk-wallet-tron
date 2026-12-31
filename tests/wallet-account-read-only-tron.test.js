@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals'
 
 import { TronWeb, Trx, utils } from 'tronweb'
-import { NoSuchElementError, ProviderRequiredError, TransferError, ValueError } from '@tetherto/wdk-wallet'
+import { NoSuchElementError, ProviderError, ProviderErrorReason, ProviderRequiredError, TransferError, ValueError } from '@tetherto/wdk-wallet'
 
 const ADDRESS = 'TXngH8bVadn9ZWtKBgjKQcqN1GsZ7A1jcb'
 
@@ -351,6 +351,36 @@ describe('WalletAccountReadOnlyTron', () => {
 
       expect(getChainParametersMock).toHaveBeenCalledTimes(1)
       expect(fee).toBe(2_000_000n)
+      expect(activationFee).toBe(0n)
+    })
+
+    test('should throw if the node does not report a fixed fee that applies', async () => {
+      getAccountResourcesMock.mockResolvedValue({ freeNetLimit: 5000, freeNetUsed: 0, NetLimit: 0, NetUsed: 0 })
+      getChainParametersMock.mockResolvedValue([]) // what tron web returns if the node answers with an error
+
+      const promise = account.quoteSendTransaction(prebuiltTx('AccountPermissionUpdateContract'))
+
+      await expect(promise).rejects.toBeInstanceOf(ProviderError)
+      await expect(promise).rejects.toMatchObject({
+        reason: ProviderErrorReason.INTERNAL_SERVER_ERROR,
+        message: "The node did not report the 'getUpdateAccountPermissionFee' chain parameter."
+      })
+      expect(getAccountResourcesMock).toHaveBeenCalledWith(ADDRESS)
+    })
+
+    test('should not charge a fixed fee that the network sets to zero', async () => {
+      const PREBUILT = transferTx(RECIPIENT)
+      PREBUILT.raw_data.data = '68656c6c6f'
+
+      getAccountMock.mockResolvedValue({ address: RECIPIENT })
+      getAccountResourcesMock.mockResolvedValue({ freeNetLimit: 5000, freeNetUsed: 0, NetLimit: 0, NetUsed: 0 })
+      getChainParametersMock.mockResolvedValue([{ key: 'getMemoFee' }]) // nodes leave out zero values
+
+      const { fee, activationFee } = await account.quoteSendTransaction(PREBUILT)
+
+      expect(getAccountMock).toHaveBeenCalledWith(TronWeb.address.toHex(RECIPIENT))
+      expect(getAccountResourcesMock).toHaveBeenCalledWith(ADDRESS)
+      expect(fee).toBe(0n)
       expect(activationFee).toBe(0n)
     })
 

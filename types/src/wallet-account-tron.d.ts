@@ -96,6 +96,7 @@ export default class WalletAccountTron extends WalletAccountReadOnlyTron impleme
      * @throws {DisposalError} If the wallet account has been disposed.
      * @throws {MaximumFeeExceededError} If the transaction's cost or its fee limit exceeds the maximum transaction fee option.
      * @throws {ProviderRequiredError} If the wallet is not connected to tron web.
+     * @throws {ProviderError} If the node does not report a fixed fee that applies to the transaction.
      * @throws {AssertionError} If the node's latest block is too far ahead of the device clock.
      */
     signTransaction(tx: TronTransaction): Promise<TronSignedTransaction>;
@@ -105,6 +106,7 @@ export default class WalletAccountTron extends WalletAccountReadOnlyTron impleme
      * @param {TronTransaction | TronSignedTransaction} tx - The transaction, or a signed transaction.
      * @returns {Promise<Omit<TransactionResult, 'hash'> & TronActivationFee>} The transaction's quotes.
      * @throws {ProviderRequiredError} If the wallet is not connected to tron web.
+     * @throws {ProviderError} If the node does not report a fixed fee that applies to the transaction.
      * @throws {AssertionError} If the node's latest block is too far ahead of the device clock.
      */
     quoteSendTransaction(tx: TronTransaction | TronSignedTransaction): Promise<Omit<TransactionResult, "hash"> & TronActivationFee>;
@@ -118,6 +120,7 @@ export default class WalletAccountTron extends WalletAccountReadOnlyTron impleme
      * @throws {MaximumFeeExceededError} If the transaction's cost or its fee limit exceeds the maximum transaction fee option.
      * @throws {ProviderRequiredError} If the wallet is not connected to tron web.
      * @throws {AssertionError} If the node's latest block is too far ahead of the device clock.
+     * @throws {ProviderError} If the node does not report a fixed fee that applies to the transaction.
      * @throws {ProviderError} If the node refuses to broadcast the transaction.
      */
     sendTransaction(tx: TronTransaction | TronSignedTransaction): Promise<TransactionResult & TronActivationFee>;

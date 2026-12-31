@@ -45,6 +45,7 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
      * @param {TronTransaction} tx - The transaction.
      * @returns {Promise<Omit<TransactionResult, 'hash'> & TronActivationFee>} The transaction's quotes.
      * @throws {ProviderRequiredError} If the wallet is not connected to tron web.
+     * @throws {ProviderError} If the node does not report a fixed fee that applies to the transaction.
      * @throws {AssertionError} If the node's latest block is too far ahead of the device clock.
      */
     quoteSendTransaction(tx: TronTransaction): Promise<Omit<TransactionResult, "hash"> & TronActivationFee>;
@@ -165,6 +166,7 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
      * @protected
      * @param {Transaction} transaction - The unsigned tron web transaction.
      * @returns {Promise<Omit<TransactionResult, 'hash'> & TronActivationFee>} The transaction's quotes.
+     * @throws {ProviderError} If the node does not report a fixed fee that applies to the transaction.
      */
     protected _quoteTransaction(transaction: Transaction): Promise<Omit<TransactionResult, "hash"> & TronActivationFee>;
     /**
@@ -184,6 +186,7 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
      * @param {Transaction} transaction - The transaction.
      * @param {string | undefined} type - The transaction's contract type.
      * @returns {Promise<bigint>} The total fixed fee cost in SUN.
+     * @throws {ProviderError} If the node does not report a fixed fee that applies to the transaction.
      */
     protected _getFixedFeeCost(transaction: Transaction, type: string | undefined): Promise<bigint>;
     /**

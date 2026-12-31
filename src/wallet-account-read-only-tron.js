@@ -14,7 +14,7 @@
 
 'use strict'
 
-import { WalletAccountReadOnly, AssertionError, NoSuchElementError, ProviderRequiredError, TransferError, TransferErrorReason, ValueError } from '@tetherto/wdk-wallet'
+import { WalletAccountReadOnly, AssertionError, NoSuchElementError, ProviderError, ProviderErrorReason, ProviderRequiredError, TransferError, TransferErrorReason, ValueError } from '@tetherto/wdk-wallet'
 
 import FailoverProvider from '@tetherto/wdk-failover-provider'
 
@@ -255,6 +255,7 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
    * @param {TronTransaction} tx - The transaction.
    * @returns {Promise<Omit<TransactionResult, 'hash'> & TronActivationFee>} The transaction's quotes.
    * @throws {ProviderRequiredError} If the wallet is not connected to tron web.
+   * @throws {ProviderError} If the node does not report a fixed fee that applies to the transaction.
    * @throws {AssertionError} If the node's latest block is too far ahead of the device clock.
    */
   async quoteSendTransaction (tx) {
@@ -538,6 +539,7 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
    * @protected
    * @param {Transaction} transaction - The unsigned tron web transaction.
    * @returns {Promise<Omit<TransactionResult, 'hash'> & TronActivationFee>} The transaction's quotes.
+   * @throws {ProviderError} If the node does not report a fixed fee that applies to the transaction.
    */
   async _quoteTransaction (transaction) {
     const contract = transaction.raw_data?.contract?.[0]
@@ -595,6 +597,7 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
    * @param {Transaction} transaction - The transaction.
    * @param {string | undefined} type - The transaction's contract type.
    * @returns {Promise<bigint>} The total fixed fee cost in SUN.
+   * @throws {ProviderError} If the node does not report a fixed fee that applies to the transaction.
    */
   async _getFixedFeeCost (transaction, type) {
     const keys = this._getFixedFeeParameters(transaction, type)
@@ -606,8 +609,14 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
     const chainParameters = await this._tronWeb.trx.getChainParameters()
 
     return keys.reduce((total, name) => {
-      const value = chainParameters.find(({ key }) => key === name)?.value
-      return total + (value === undefined ? 0n : BigInt(value))
+      const parameter = chainParameters.find(({ key }) => key === name)
+
+      if (!parameter) {
+        throw new ProviderError(`The node did not report the '${name}' chain parameter.`, { reason: ProviderErrorReason.INTERNAL_SERVER_ERROR })
+      }
+
+      // Nodes leave out the value of a parameter that is set to zero.
+      return total + BigInt(parameter.value ?? 0)
     }, 0n)
   }
 
