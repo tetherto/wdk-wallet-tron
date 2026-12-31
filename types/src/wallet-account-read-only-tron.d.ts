@@ -45,6 +45,7 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
      * @param {TronTransaction} tx - The transaction.
      * @returns {Promise<Omit<TransactionResult, 'hash'> & TronActivationFee>} The transaction's quotes.
      * @throws {ProviderRequiredError} If the wallet is not connected to tron web.
+     * @throws {ProviderError} If the node does not report a fixed fee that applies to the transaction.
      * @throws {AssertionError} If the node's latest block is too far ahead of the device clock.
      */
     quoteSendTransaction(tx: TronTransaction): Promise<Omit<TransactionResult, "hash"> & TronActivationFee>;
@@ -160,21 +161,45 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
      * the transaction's contract type, so this works for every kind of transaction:
      * - bandwidth: applies to every transaction (derived from its serialized size);
      * - energy: only smart contract execution (`TriggerSmartContract`) consumes it;
-     * - activation: only native value transfers to a not-yet-activated recipient.
+     * - activation: only native value transfers to a not-yet-activated recipient, and account
+     *   creation (`AccountCreateContract`);
+     * - fixed fees: permission updates, witness, asset and exchange creations, memos and
+     *   transactions with more than one signature each add a charge set by the network.
      *
      * @protected
-     * @param {Transaction} transaction - The unsigned tron web transaction.
+     * @param {Transaction} transaction - The tron web transaction, unsigned or signed.
      * @returns {Promise<Omit<TransactionResult, 'hash'> & TronActivationFee>} The transaction's quotes.
+     * @throws {ProviderError} If the node does not report a fixed fee that applies to the transaction.
      */
     protected _quoteTransaction(transaction: Transaction): Promise<Omit<TransactionResult, "hash"> & TronActivationFee>;
     /**
+     * Returns the chain parameter keys for fixed network fees that apply to a transaction.
+     *
+     * @protected
+     * @param {Transaction} transaction - The tron web transaction, unsigned or signed.
+     * @param {string | undefined} type - The transaction's contract type.
+     * @returns {string[]} The applicable chain parameter keys.
+     */
+    protected _getFixedFeeParameters(transaction: Transaction, type: string | undefined): string[];
+    /**
+     * Returns the sum of fixed network fees (in SUN) for a transaction.
+     * Fetches chain parameters only when at least one fixed fee applies.
+     *
+     * @protected
+     * @param {Transaction} transaction - The tron web transaction, unsigned or signed.
+     * @param {string | undefined} type - The transaction's contract type.
+     * @returns {Promise<bigint>} The total fixed fee cost in SUN.
+     * @throws {ProviderError} If the node does not report a fixed fee that applies to the transaction.
+     */
+    protected _getFixedFeeCost(transaction: Transaction, type: string | undefined): Promise<bigint>;
+    /**
      * Returns whether a transaction is a native value transfer to a not-yet-activated
-     * recipient account (which incurs the account activation fee).
+     * recipient account, or an account creation (either incurs the account activation fee).
      *
      * @protected
      * @param {string | undefined} type - The transaction's contract type.
      * @param {{ to_address?: string }} value - The transaction's contract parameter value.
-     * @returns {Promise<boolean>} True if the transfer activates a new account.
+     * @returns {Promise<boolean>} True if the transaction activates a new account.
      */
     protected _isActivatingTransfer(type: string | undefined, value: {
         to_address?: string;

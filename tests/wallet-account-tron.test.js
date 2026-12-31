@@ -126,6 +126,39 @@ const DUMMY_REF_BLOCK_PARAMS = {
   timestamp: 1_700_000_000_000
 }
 
+// Built by the real tron web, so that its id matches its raw data.
+const PERMISSION_UPDATE_TX = {
+  txID: 'b6829df6dc08dfa8507e7a049fadcd9db52443120eb8a91099b825d9c674c34f',
+  raw_data: {
+    contract: [{
+      type: 'AccountPermissionUpdateContract',
+      parameter: {
+        value: {
+          owner_address: TronWeb.address.toHex(ACCOUNT.address),
+          owner: {
+            permission_name: 'owner',
+            threshold: 1,
+            keys: [{ address: TronWeb.address.toHex(ACCOUNT.address), weight: 1 }]
+          },
+          actives: [{
+            type: 'Active',
+            permission_name: 'active',
+            threshold: 1,
+            operations: '7fff1fc0033e0000000000000000000000000000000000000000000000000000',
+            keys: [{ address: TronWeb.address.toHex(ACCOUNT.address), weight: 1 }]
+          }]
+        },
+        type_url: 'type.googleapis.com/protocol.AccountPermissionUpdateContract'
+      }
+    }],
+    ref_block_bytes: '1234',
+    ref_block_hash: '0011223344556677',
+    expiration: 1700000000000,
+    timestamp: 1699999000000
+  },
+  raw_data_hex: '0a021234220800112233445566774080d095ffbc315ace01082e12c9010a3c747970652e676f6f676c65617069732e636f6d2f70726f746f636f6c2e4163636f756e745065726d697373696f6e557064617465436f6e74726163741288010a1541ef54f621d390f3491946659c31ddb8ef6785dd4712241a056f776e657220013a190a1541ef54f621d390f3491946659c31ddb8ef6785dd471001224908021a06616374697665200132207fff1fc0033e00000000000000000000000000000000000000000000000000003a190a1541ef54f621d390f3491946659c31ddb8ef6785dd47100170c0cbd8febc31'
+}
+
 describe('WalletAccountTron', () => {
   let account
 
@@ -464,6 +497,21 @@ describe('WalletAccountTron', () => {
 
       expect(sendTrxMock).toHaveBeenCalledWith(TRANSACTION.to, TRANSACTION.value, ACCOUNT.address, { blockHeader: DUMMY_REF_BLOCK_PARAMS })
       expect(getAccountMock).toHaveBeenCalledWith(TronWeb.address.toHex(TRANSACTION.to))
+      expect(getAccountResourcesMock).toHaveBeenCalledWith(ACCOUNT.address)
+    })
+
+    test('should throw if a fixed network fee exceeds the transaction max fee configuration', async () => {
+      getAccountResourcesMock.mockResolvedValue({ freeNetLimit: 5000, freeNetUsed: 0, NetLimit: 0, NetUsed: 0 })
+      getChainParametersMock.mockResolvedValue([{ key: 'getUpdateAccountPermissionFee', value: 100_000_000 }])
+
+      const accountWithMaxFee = new WalletAccountTron(SEED_PHRASE, "0'/0/0", {
+        provider: 'https://tron.web.provider/',
+        transactionMaxFee: 99_999_999n
+      })
+
+      await expect(accountWithMaxFee.signTransaction(PERMISSION_UPDATE_TX))
+        .rejects.toStrictEqual(new MaximumFeeExceededError('Exceeded maximum fee cost for transaction operation.'))
+
       expect(getAccountResourcesMock).toHaveBeenCalledWith(ACCOUNT.address)
     })
 
@@ -996,6 +1044,43 @@ describe('WalletAccountTron', () => {
       expect(sendTrxMock).toHaveBeenCalledWith(TRANSACTION.to, TRANSACTION.value, ACCOUNT.address, { blockHeader: DUMMY_REF_BLOCK_PARAMS })
       expect(getAccountMock).toHaveBeenCalledWith(TronWeb.address.toHex(TRANSACTION.to))
       expect(getAccountResourcesMock).toHaveBeenCalledWith(ACCOUNT.address)
+    })
+
+    test('should throw if a fixed network fee exceeds the transaction max fee configuration', async () => {
+      getAccountResourcesMock.mockResolvedValue({ freeNetLimit: 5000, freeNetUsed: 0, NetLimit: 0, NetUsed: 0 })
+      getChainParametersMock.mockResolvedValue([{ key: 'getUpdateAccountPermissionFee', value: 100_000_000 }])
+
+      const accountWithMaxFee = new WalletAccountTron(SEED_PHRASE, "0'/0/0", {
+        provider: 'https://tron.web.provider/',
+        transactionMaxFee: 99_999_999n
+      })
+
+      await expect(accountWithMaxFee.sendTransaction(PERMISSION_UPDATE_TX))
+        .rejects.toStrictEqual(new MaximumFeeExceededError('Exceeded maximum fee cost for transaction operation.'))
+
+      expect(getAccountResourcesMock).toHaveBeenCalledWith(ACCOUNT.address)
+      expect(sendRawTransactionMock).not.toHaveBeenCalled()
+    })
+
+    test('should throw if the multi-signature fee exceeds the transaction max fee configuration', async () => {
+      const SIGNED_TX = { ...PERMISSION_UPDATE_TX, signature: ['deadbeef', 'cafebabe'] }
+
+      getAccountResourcesMock.mockResolvedValue({ freeNetLimit: 5000, freeNetUsed: 0, NetLimit: 0, NetUsed: 0 })
+      getChainParametersMock.mockResolvedValue([
+        { key: 'getUpdateAccountPermissionFee', value: 100_000_000 },
+        { key: 'getMultiSignFee', value: 1_000_000 }
+      ])
+
+      const accountWithMaxFee = new WalletAccountTron(SEED_PHRASE, "0'/0/0", {
+        provider: 'https://tron.web.provider/',
+        transactionMaxFee: 100_000_000n
+      })
+
+      await expect(accountWithMaxFee.sendTransaction(SIGNED_TX))
+        .rejects.toStrictEqual(new MaximumFeeExceededError('Exceeded maximum fee cost for transaction operation.'))
+
+      expect(getAccountResourcesMock).toHaveBeenCalledWith(ACCOUNT.address)
+      expect(sendRawTransactionMock).not.toHaveBeenCalled()
     })
 
     test('should allow a fee exactly equal to transactionMaxFee', async () => {

@@ -56,6 +56,8 @@ export {
   InvalidSignerError,
   MaximumFeeExceededError,
   NoSuchElementError,
+  ProviderError,
+  ProviderErrorReason,
   ProviderRequiredError,
   TransferError,
   TransferErrorReason,

@@ -14,7 +14,7 @@
 
 'use strict'
 
-import { WalletAccountReadOnly, AssertionError, NoSuchElementError, ProviderRequiredError, TransferError, TransferErrorReason, ValueError } from '@tetherto/wdk-wallet'
+import { WalletAccountReadOnly, AssertionError, NoSuchElementError, ProviderError, ProviderErrorReason, ProviderRequiredError, TransferError, TransferErrorReason, ValueError } from '@tetherto/wdk-wallet'
 
 import FailoverProvider from '@tetherto/wdk-failover-provider'
 
@@ -109,6 +109,12 @@ import { TronWeb, Trx } from 'tronweb'
 const BANDWIDTH_PRICE = 1_000n
 const ACCOUNT_ACTIVATION_FEE_SUN = 1_000_000n
 const ACCOUNT_ACTIVATION_BANDWIDTH_COST = 100_000n
+const CONTRACT_FIXED_FEE_PARAMETERS = {
+  AccountPermissionUpdateContract: 'getUpdateAccountPermissionFee',
+  WitnessCreateContract: 'getAccountUpgradeCost',
+  AssetIssueContract: 'getAssetIssueFee',
+  ExchangeCreateContract: 'getExchangeCreateFee'
+}
 const DEFAULT_FEE_LIMIT_SUN = 15_000_000
 const DEFAULT_WAIT_TIMEOUT_MS = 90_000
 /**
@@ -249,6 +255,7 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
    * @param {TronTransaction} tx - The transaction.
    * @returns {Promise<Omit<TransactionResult, 'hash'> & TronActivationFee>} The transaction's quotes.
    * @throws {ProviderRequiredError} If the wallet is not connected to tron web.
+   * @throws {ProviderError} If the node does not report a fixed fee that applies to the transaction.
    * @throws {AssertionError} If the node's latest block is too far ahead of the device clock.
    */
   async quoteSendTransaction (tx) {
@@ -527,11 +534,15 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
    * the transaction's contract type, so this works for every kind of transaction:
    * - bandwidth: applies to every transaction (derived from its serialized size);
    * - energy: only smart contract execution (`TriggerSmartContract`) consumes it;
-   * - activation: only native value transfers to a not-yet-activated recipient.
+   * - activation: only native value transfers to a not-yet-activated recipient, and account
+   *   creation (`AccountCreateContract`);
+   * - fixed fees: permission updates, witness, asset and exchange creations, memos and
+   *   transactions with more than one signature each add a charge set by the network.
    *
    * @protected
-   * @param {Transaction} transaction - The unsigned tron web transaction.
+   * @param {Transaction} transaction - The tron web transaction, unsigned or signed.
    * @returns {Promise<Omit<TransactionResult, 'hash'> & TronActivationFee>} The transaction's quotes.
+   * @throws {ProviderError} If the node does not report a fixed fee that applies to the transaction.
    */
   async _quoteTransaction (transaction) {
     const contract = transaction.raw_data?.contract?.[0]
@@ -546,23 +557,87 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
       : 0n
 
     const bandwidthCost = await this._getBandwidthCost(transaction, { isActivation })
+    const fixedFeeCost = await this._getFixedFeeCost(transaction, type)
 
     return {
-      fee: bandwidthCost + energyCost + activationFee,
+      fee: bandwidthCost + energyCost + activationFee + fixedFeeCost,
       activationFee
     }
   }
 
   /**
+   * Returns the chain parameter keys for fixed network fees that apply to a transaction.
+   *
+   * @protected
+   * @param {Transaction} transaction - The tron web transaction, unsigned or signed.
+   * @param {string | undefined} type - The transaction's contract type.
+   * @returns {string[]} The applicable chain parameter keys.
+   */
+  _getFixedFeeParameters (transaction, type) {
+    const keys = []
+    const contractParam = CONTRACT_FIXED_FEE_PARAMETERS[type]
+
+    if (contractParam) {
+      keys.push(contractParam)
+    }
+
+    if (transaction.raw_data?.data) {
+      keys.push('getMemoFee')
+    }
+
+    if (Array.isArray(transaction.signature) && transaction.signature.length > 1) {
+      keys.push('getMultiSignFee')
+    }
+
+    return keys
+  }
+
+  /**
+   * Returns the sum of fixed network fees (in SUN) for a transaction.
+   * Fetches chain parameters only when at least one fixed fee applies.
+   *
+   * @protected
+   * @param {Transaction} transaction - The tron web transaction, unsigned or signed.
+   * @param {string | undefined} type - The transaction's contract type.
+   * @returns {Promise<bigint>} The total fixed fee cost in SUN.
+   * @throws {ProviderError} If the node does not report a fixed fee that applies to the transaction.
+   */
+  async _getFixedFeeCost (transaction, type) {
+    const keys = this._getFixedFeeParameters(transaction, type)
+
+    if (keys.length === 0) {
+      return 0n
+    }
+
+    const chainParameters = await this._tronWeb.trx.getChainParameters()
+
+    return keys.reduce((total, name) => {
+      const parameter = chainParameters.find(({ key }) => key === name)
+
+      if (!parameter) {
+        throw new ProviderError(`The node did not report the '${name}' chain parameter.`, { reason: ProviderErrorReason.INTERNAL_SERVER_ERROR })
+      }
+
+      // Nodes leave out the value of a parameter that is set to zero.
+      return total + BigInt(parameter.value ?? 0)
+    }, 0n)
+  }
+
+  /**
    * Returns whether a transaction is a native value transfer to a not-yet-activated
-   * recipient account (which incurs the account activation fee).
+   * recipient account, or an account creation (either incurs the account activation fee).
    *
    * @protected
    * @param {string | undefined} type - The transaction's contract type.
    * @param {{ to_address?: string }} value - The transaction's contract parameter value.
-   * @returns {Promise<boolean>} True if the transfer activates a new account.
+   * @returns {Promise<boolean>} True if the transaction activates a new account.
    */
   async _isActivatingTransfer (type, { to_address: toAddress }) {
+    // The network refuses to create an account that already exists, so there is no need to look it up.
+    if (type === 'AccountCreateContract') {
+      return true
+    }
+
     if (type !== 'TransferContract' && type !== 'TransferAssetContract') {
       return false
     }

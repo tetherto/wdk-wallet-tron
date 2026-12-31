@@ -236,6 +236,7 @@ export default class WalletAccountTron extends WalletAccountReadOnlyTron {
    * @throws {DisposalError} If the wallet account has been disposed.
    * @throws {MaximumFeeExceededError} If the transaction's cost or its fee limit exceeds the maximum transaction fee option.
    * @throws {ProviderRequiredError} If the wallet is not connected to tron web.
+   * @throws {ProviderError} If the node does not report a fixed fee that applies to the transaction.
    * @throws {AssertionError} If the node's latest block is too far ahead of the device clock.
    */
   async signTransaction (tx) {
@@ -264,6 +265,7 @@ export default class WalletAccountTron extends WalletAccountReadOnlyTron {
    * @param {TronTransaction | TronSignedTransaction} tx - The transaction, or a signed transaction.
    * @returns {Promise<Omit<TransactionResult, 'hash'> & TronActivationFee>} The transaction's quotes.
    * @throws {ProviderRequiredError} If the wallet is not connected to tron web.
+   * @throws {ProviderError} If the node does not report a fixed fee that applies to the transaction.
    * @throws {AssertionError} If the node's latest block is too far ahead of the device clock.
    */
   async quoteSendTransaction (tx) {
@@ -280,6 +282,7 @@ export default class WalletAccountTron extends WalletAccountReadOnlyTron {
    * @throws {MaximumFeeExceededError} If the transaction's cost or its fee limit exceeds the maximum transaction fee option.
    * @throws {ProviderRequiredError} If the wallet is not connected to tron web.
    * @throws {AssertionError} If the node's latest block is too far ahead of the device clock.
+   * @throws {ProviderError} If the node does not report a fixed fee that applies to the transaction.
    * @throws {ProviderError} If the node refuses to broadcast the transaction.
    */
   async sendTransaction (tx) {
