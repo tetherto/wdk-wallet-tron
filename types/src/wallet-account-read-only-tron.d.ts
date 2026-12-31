@@ -161,10 +161,13 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
      * the transaction's contract type, so this works for every kind of transaction:
      * - bandwidth: applies to every transaction (derived from its serialized size);
      * - energy: only smart contract execution (`TriggerSmartContract`) consumes it;
-     * - activation: only native value transfers to a not-yet-activated recipient.
+     * - activation: only native value transfers to a not-yet-activated recipient, and account
+     *   creation (`AccountCreateContract`);
+     * - fixed fees: permission updates, witness, asset and exchange creations, memos and
+     *   transactions with more than one signature each add a charge set by the network.
      *
      * @protected
-     * @param {Transaction} transaction - The unsigned tron web transaction.
+     * @param {Transaction} transaction - The tron web transaction, unsigned or signed.
      * @returns {Promise<Omit<TransactionResult, 'hash'> & TronActivationFee>} The transaction's quotes.
      * @throws {ProviderError} If the node does not report a fixed fee that applies to the transaction.
      */
@@ -173,7 +176,7 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
      * Returns the chain parameter keys for fixed network fees that apply to a transaction.
      *
      * @protected
-     * @param {Transaction} transaction - The transaction.
+     * @param {Transaction} transaction - The tron web transaction, unsigned or signed.
      * @param {string | undefined} type - The transaction's contract type.
      * @returns {string[]} The applicable chain parameter keys.
      */
@@ -183,7 +186,7 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
      * Fetches chain parameters only when at least one fixed fee applies.
      *
      * @protected
-     * @param {Transaction} transaction - The transaction.
+     * @param {Transaction} transaction - The tron web transaction, unsigned or signed.
      * @param {string | undefined} type - The transaction's contract type.
      * @returns {Promise<bigint>} The total fixed fee cost in SUN.
      * @throws {ProviderError} If the node does not report a fixed fee that applies to the transaction.
