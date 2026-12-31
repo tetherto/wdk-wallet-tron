@@ -16,9 +16,6 @@
 
 import { secp256k1 } from '@noble/curves/secp256k1'
 
-// eslint-disable-next-line camelcase
-import { sodium_memzero } from 'sodium-universal'
-
 import { DisposalError, UnsupportedOperationError, ValueError } from '@tetherto/wdk-wallet'
 
 import { getTronAddress, signMessage, signTransaction, signTypedData } from './signer-tron.js'
@@ -50,13 +47,13 @@ function copyPrivateKey (privateKey) {
 
     const decoded = Buffer.from(privateKey.replace(/^0x/, ''), 'hex')
     key = Uint8Array.from(decoded)
-    sodium_memzero(decoded)
+    decoded.fill(0)
   } else {
     key = Uint8Array.from(privateKey)
   }
 
   if (!secp256k1.utils.isValidSecretKey(key)) {
-    sodium_memzero(key)
+    key.fill(0)
     throw new ValueError(INVALID_PRIVATE_KEY_MESSAGE)
   }
 
@@ -202,7 +199,7 @@ export default class PrivateKeySignerTron {
    */
   dispose () {
     if (this._rawPrivateKey) {
-      sodium_memzero(this._rawPrivateKey)
+      this._rawPrivateKey.fill(0)
     }
 
     this._rawPrivateKey = undefined

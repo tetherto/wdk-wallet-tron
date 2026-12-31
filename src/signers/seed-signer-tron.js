@@ -17,9 +17,6 @@
 import * as bip39 from 'bip39'
 import { HARDENED_OFFSET, HDKey } from '@scure/bip32'
 
-// eslint-disable-next-line camelcase
-import { sodium_memzero } from 'sodium-universal'
-
 import { DisposalError, ValueError } from '@tetherto/wdk-wallet'
 
 import { getTronAddress, parseDerivationPath, signMessage, signTransaction, signTypedData } from './signer-tron.js'
@@ -44,11 +41,11 @@ export const BIP_44_TRON_DERIVATION_PATH_PREFIX = "m/44'/195'"
  */
 function scrub (node) {
   if (node.privKeyBytes) {
-    sodium_memzero(node.privKeyBytes)
+    node.privKeyBytes.fill(0)
   }
 
   if (node.chainCode) {
-    sodium_memzero(node.chainCode)
+    node.chainCode.fill(0)
   }
 
   node.privKeyBytes = undefined
@@ -137,7 +134,7 @@ export default class SeedSignerTron {
       }
     } finally {
       if (ownsSeed) {
-        sodium_memzero(seedBytes)
+        seedBytes.fill(0)
       }
     }
 
