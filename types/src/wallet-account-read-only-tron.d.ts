@@ -1,5 +1,29 @@
 export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
     /**
+     * Initializes the tron web provider with optional failover support.
+     *
+     * @param {Omit<TronWalletConfig, 'transferMaxFee' | 'transactionMaxFee'>} config - The read-only wallet account configuration.
+     * @returns {TronWeb | undefined} The initialized tron web provider.
+     */
+    static initializeProvider(config: Omit<TronWalletConfig, "transferMaxFee" | "transactionMaxFee">): TronWeb | undefined;
+    /**
+     * Returns whether a transaction is an already-built tron web transaction
+     * (as returned by `tronWeb.transactionBuilder.*`).
+     *
+     * @protected
+     * @param {TronTransaction} tx - The transaction.
+     * @returns {boolean} True if the transaction is a pre-built tron web transaction.
+     */
+    protected static _isPrebuiltTransaction(tx: TronTransaction): boolean;
+    /**
+     * Returns whether a transaction is a smart contract call descriptor.
+     *
+     * @protected
+     * @param {TronTransaction} tx - The transaction.
+     * @returns {boolean} True if the transaction is a smart contract call.
+     */
+    protected static _isSmartContractCall(tx: TronTransaction): boolean;
+    /**
      * Creates a new tron read-only wallet account.
      *
      * @param {string} address - The account's address.
@@ -7,28 +31,12 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
      */
     constructor(address: string, config?: Omit<TronWalletConfig, "transferMaxFee" | "transactionMaxFee">);
     /**
-     * Verifies a message's signature.
+     * The tron web client.
      *
-     * @param {string} message - The original message.
-     * @param {string} signature - The signature to verify (hex-encoded).
-     * @returns {Promise<boolean>} True if the signature is valid.
+     * @protected
+     * @type {TronWeb | undefined}
      */
-    verify(message: string, signature: string): Promise<boolean>;
-    /**
-     * Returns the account's tronix balance.
-     *
-     * @returns {Promise<bigint>} The tronix balance (in suns).
-     * @throws {ProviderRequiredError} If the wallet is not connected to tron web.
-     */
-    getBalance(): Promise<bigint>;
-    /**
-     * Returns the account balance for a specific token.
-     *
-     * @param {string} tokenAddress - The smart contract address of the token.
-     * @returns {Promise<bigint>} The token balance (in base unit).
-     * @throws {ProviderRequiredError} If the wallet is not connected to tron web.
-     */
-    getTokenBalance(tokenAddress: string): Promise<bigint>;
+    protected _tronWeb: TronWeb | undefined;
     /**
      * Returns the remaining amount of a TRC-20 token that a spender is allowed to spend
      * on behalf of the account.
@@ -48,18 +56,6 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
      * @throws {AssertionError} If the node's latest block is too far ahead of the device clock.
      */
     quoteSendTransaction(tx: TronTransaction): Promise<Omit<TransactionResult, "hash"> & TronActivationFee>;
-    /**
-     * Quotes the costs of TRC-20 transfer operation.
-     * TRC-20 transfers do not incur an account activation fee.
-     * The quoted fee is net of the account's staked energy; `transfer` checks the maximum transfer fee
-     * against the transfer's energy at full price.
-     *
-     * @param {TransferOptions} options - The transfer's options.
-     * @returns {Promise<Omit<TransferResult, 'hash'>>} The transfer's quotes.
-     * @throws {ProviderRequiredError} If the wallet is not connected to tron web.
-     * @throws {TransferError} If the account's token balance is below the transfer amount.
-     */
-    quoteTransfer(options: TransferOptions): Promise<Omit<TransferResult, "hash">>;
     /**
      * Returns a transaction's receipt.
      *
@@ -92,51 +88,6 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
      */
     waitForTransaction(hash: string, options?: WaitForTransactionOptions): Promise<TransactionReceipt & TronTransactionDetails>;
     /**
-     * The default time budget for {@link waitForTransaction}, in milliseconds, applied when the caller doesn't provide a
-     * `timeout`. On tron it is 90 seconds, which covers block inclusion and solidification.
-     *
-     * @type {number}
-     */
-    get defaultWaitTimeout(): number;
-    /**
-     * Initializes the tron web provider with optional failover support.
-     *
-     * @param {Omit<TronWalletConfig, 'transferMaxFee' | 'transactionMaxFee'>} config - The read-only wallet account configuration.
-     * @returns {TronWeb | undefined} The initialized tron web provider.
-     */
-    static initializeProvider(config: Omit<TronWalletConfig, "transferMaxFee" | "transactionMaxFee">): TronWeb | undefined;
-    /**
-     * The read-only wallet account configuration.
-     *
-     * @protected
-     * @type {Omit<TronWalletConfig, "transferMaxFee" | "transactionMaxFee">}
-     */
-    protected _config: Omit<TronWalletConfig, "transferMaxFee" | "transactionMaxFee">;
-    /**
-     * The tron web client.
-     *
-     * @protected
-     * @type {TronWeb | undefined}
-     */
-    protected _tronWeb: TronWeb | undefined;
-    /**
-     * Returns whether a transaction is an already-built tron web transaction
-     * (as returned by `tronWeb.transactionBuilder.*`).
-     *
-     * @protected
-     * @param {TronTransaction} tx - The transaction.
-     * @returns {boolean} True if the transaction is a pre-built tron web transaction.
-     */
-    protected static _isPrebuiltTransaction(tx: TronTransaction): boolean;
-    /**
-     * Returns whether a transaction is a smart contract call descriptor.
-     *
-     * @protected
-     * @param {TronTransaction} tx - The transaction.
-     * @returns {boolean} True if the transaction is a smart contract call.
-     */
-    protected static _isSmartContractCall(tx: TronTransaction): boolean;
-    /**
      * Builds an unsigned tron web transaction from the given transaction.
      *
      * @protected
@@ -168,16 +119,36 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
      */
     protected _quoteTransaction(transaction: Transaction): Promise<Omit<TransactionResult, "hash"> & TronActivationFee>;
     /**
-     * Returns whether a transaction is a native value transfer to a not-yet-activated
-     * recipient account (which incurs the account activation fee).
+     * Returns the chain parameter keys for fixed network fees that apply to a transaction.
+     *
+     * @protected
+     * @param {Transaction} transaction - The transaction.
+     * @param {string | undefined} type - The transaction's contract type.
+     * @returns {string[]} The applicable chain parameter keys.
+     */
+    protected _getFixedFeeParameters(transaction: Transaction, type: string | undefined): string[];
+    /**
+     * Returns the sum of fixed network fees (in SUN) for a transaction.
+     * Fetches chain parameters only when at least one fixed fee applies.
+     *
+     * @protected
+     * @param {Transaction} transaction - The transaction.
+     * @param {string | undefined} type - The transaction's contract type.
+     * @returns {Promise<bigint>} The total fixed fee cost in SUN.
+     */
+    protected _getFixedFeeCost(transaction: Transaction, type: string | undefined): Promise<bigint>;
+    /**
+     * Returns whether a transaction is a native value transfer or `AccountCreateContract`
+     * targeting a not-yet-activated account (which incurs the account activation fee).
      *
      * @protected
      * @param {string | undefined} type - The transaction's contract type.
-     * @param {{ to_address?: string }} value - The transaction's contract parameter value.
-     * @returns {Promise<boolean>} True if the transfer activates a new account.
+     * @param {{ to_address?: string, account_address?: string }} value - The transaction's contract parameter value.
+     * @returns {Promise<boolean>} True if the transaction activates a new account.
      */
-    protected _isActivatingTransfer(type: string | undefined, value: {
+    protected _isActivatingTransfer(type: string | undefined, { to_address: toAddress, account_address: accountAddress }: {
         to_address?: string;
+        account_address?: string;
     }): Promise<boolean>;
     /**
      * Estimates the energy cost of a smart contract call by re-simulating it from the
@@ -187,7 +158,7 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
      * @param {EstimateEnergyCostValue} value - The `TriggerSmartContract` parameter value.
      * @returns {Promise<bigint>} The energy cost in SUN.
      */
-    protected _estimateEnergyCost(value: EstimateEnergyCostValue): Promise<bigint>;
+    protected _estimateEnergyCost({ contract_address: contractAddress, data, owner_address: ownerAddress, call_value: callValue }: EstimateEnergyCostValue): Promise<bigint>;
     /**
      * Computes the energy fee (in SUN) needed beyond the account's available staked energy.
      *
@@ -221,6 +192,8 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
      * @throws {TransferError} If the account's token balance is below the transfer amount.
      */
     protected _quoteTransferCosts({ token, recipient, amount }: TransferOptions): Promise<TronContractCosts>;
+    /** @private */
+    private _getContractCosts;
     /**
      * Returns whether a committed transaction executed successfully.
      *
@@ -244,10 +217,16 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
      * @param {TronBandwidthCostOptions} [options] - Bandwidth calculation options.
      * @returns {Promise<bigint>} The bandwidth cost in SUN.
      */
-    protected _getBandwidthCost(transaction: Transaction, options?: TronBandwidthCostOptions): Promise<bigint>;
+    protected _getBandwidthCost(transaction: Transaction, { isActivation, resources: cachedResources }?: TronBandwidthCostOptions): Promise<bigint>;
 }
 export type Transaction = import("tronweb").Types.Transaction;
+export type AccountResourceMessage = import("tronweb").Types.AccountResourceMessage;
 export type TronTransactionReceipt = import("tronweb").Types.TransactionInfo;
+export type TriggerSmartContractOptions = import("tronweb").Types.TriggerSmartContractOptions;
+export type ContractFunctionParameter = import("tronweb").Types.ContractFunctionParameter;
+export type TransactionResult = import("@tetherto/wdk-wallet").TransactionResult;
+export type TransferOptions = import("@tetherto/wdk-wallet").TransferOptions;
+export type TransferResult = import("@tetherto/wdk-wallet").TransferResult;
 export type TransactionReceipt = import("@tetherto/wdk-wallet").TransactionReceipt;
 export type WaitForTransactionOptions = import("@tetherto/wdk-wallet").WaitForTransactionOptions;
 /**
@@ -263,12 +242,6 @@ export type TronTransactionDetails = {
      */
     receipt: TronTransactionReceipt | null;
 };
-export type AccountResourceMessage = import("tronweb").Types.AccountResourceMessage;
-export type TriggerSmartContractOptions = import("tronweb").Types.TriggerSmartContractOptions;
-export type ContractFunctionParameter = import("tronweb").Types.ContractFunctionParameter;
-export type TransactionResult = import("@tetherto/wdk-wallet").TransactionResult;
-export type TransferOptions = import("@tetherto/wdk-wallet").TransferOptions;
-export type TransferResult = import("@tetherto/wdk-wallet").TransferResult;
 /**
  * A native tronix (TRX) transfer.
  */

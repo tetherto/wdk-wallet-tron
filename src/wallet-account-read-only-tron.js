@@ -109,6 +109,12 @@ import { TronWeb, Trx } from 'tronweb'
 const BANDWIDTH_PRICE = 1_000n
 const ACCOUNT_ACTIVATION_FEE_SUN = 1_000_000n
 const ACCOUNT_ACTIVATION_BANDWIDTH_COST = 100_000n
+const CONTRACT_FIXED_FEE_PARAMETERS = {
+  AccountPermissionUpdateContract: 'getUpdateAccountPermissionFee',
+  WitnessCreateContract: 'getAccountUpgradeCost',
+  AssetIssueContract: 'getAssetIssueFee',
+  ExchangeCreateContract: 'getExchangeCreateFee'
+}
 const DEFAULT_FEE_LIMIT_SUN = 15_000_000
 const DEFAULT_WAIT_TIMEOUT_MS = 90_000
 /**
@@ -546,32 +552,86 @@ export default class WalletAccountReadOnlyTron extends WalletAccountReadOnly {
       : 0n
 
     const bandwidthCost = await this._getBandwidthCost(transaction, { isActivation })
+    const fixedFeeCost = await this._getFixedFeeCost(transaction, type)
 
     return {
-      fee: bandwidthCost + energyCost + activationFee,
+      fee: bandwidthCost + energyCost + activationFee + fixedFeeCost,
       activationFee
     }
   }
 
   /**
-   * Returns whether a transaction is a native value transfer to a not-yet-activated
-   * recipient account (which incurs the account activation fee).
+   * Returns the chain parameter keys for fixed network fees that apply to a transaction.
+   *
+   * @protected
+   * @param {Transaction} transaction - The transaction.
+   * @param {string | undefined} type - The transaction's contract type.
+   * @returns {string[]} The applicable chain parameter keys.
+   */
+  _getFixedFeeParameters (transaction, type) {
+    const keys = []
+    const contractParam = CONTRACT_FIXED_FEE_PARAMETERS[type]
+
+    if (contractParam) {
+      keys.push(contractParam)
+    }
+
+    if (transaction.raw_data?.data) {
+      keys.push('getMemoFee')
+    }
+
+    if (Array.isArray(transaction.signature) && transaction.signature.length > 1) {
+      keys.push('getMultiSignFee')
+    }
+
+    return keys
+  }
+
+  /**
+   * Returns the sum of fixed network fees (in SUN) for a transaction.
+   * Fetches chain parameters only when at least one fixed fee applies.
+   *
+   * @protected
+   * @param {Transaction} transaction - The transaction.
+   * @param {string | undefined} type - The transaction's contract type.
+   * @returns {Promise<bigint>} The total fixed fee cost in SUN.
+   */
+  async _getFixedFeeCost (transaction, type) {
+    const keys = this._getFixedFeeParameters(transaction, type)
+
+    if (keys.length === 0) {
+      return 0n
+    }
+
+    const chainParameters = await this._tronWeb.trx.getChainParameters()
+
+    return keys.reduce((total, name) => {
+      const value = chainParameters.find(({ key }) => key === name)?.value
+      return total + (value === undefined ? 0n : BigInt(value))
+    }, 0n)
+  }
+
+  /**
+   * Returns whether a transaction is a native value transfer or `AccountCreateContract`
+   * targeting a not-yet-activated account (which incurs the account activation fee).
    *
    * @protected
    * @param {string | undefined} type - The transaction's contract type.
-   * @param {{ to_address?: string }} value - The transaction's contract parameter value.
-   * @returns {Promise<boolean>} True if the transfer activates a new account.
+   * @param {{ to_address?: string, account_address?: string }} value - The transaction's contract parameter value.
+   * @returns {Promise<boolean>} True if the transaction activates a new account.
    */
-  async _isActivatingTransfer (type, { to_address: toAddress }) {
-    if (type !== 'TransferContract' && type !== 'TransferAssetContract') {
+  async _isActivatingTransfer (type, { to_address: toAddress, account_address: accountAddress }) {
+    if (type !== 'TransferContract' && type !== 'TransferAssetContract' && type !== 'AccountCreateContract') {
       return false
     }
 
-    if (!toAddress) {
+    const targetAddress = type === 'AccountCreateContract' ? accountAddress : toAddress
+
+    if (!targetAddress) {
       return false
     }
 
-    const recipientAccount = await this._tronWeb.trx.getAccount(toAddress)
+    const recipientAccount = await this._tronWeb.trx.getAccount(targetAddress)
 
     return Object.keys(recipientAccount).length === 0
   }

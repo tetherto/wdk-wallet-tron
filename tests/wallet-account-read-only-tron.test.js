@@ -285,6 +285,130 @@ describe('WalletAccountReadOnlyTron', () => {
       expect(activationFee).toBe(EXPECTED_ACTIVATION_FEE)
     })
 
+    test('should include fixed network fee for AccountPermissionUpdateContract', async () => {
+      const tx = {
+        txID: 'perm-tx-id',
+        raw_data: {
+          contract: [{
+            type: 'AccountPermissionUpdateContract',
+            parameter: { value: { owner_address: TronWeb.address.toHex(ADDRESS) } }
+          }]
+        },
+        raw_data_hex: '0a' + '00'.repeat(100)
+      }
+
+      getAccountResourcesMock.mockResolvedValue({ freeNetLimit: 5000, freeNetUsed: 0, NetLimit: 0, NetUsed: 0 })
+      getChainParametersMock.mockResolvedValue([
+        { key: 'getUpdateAccountPermissionFee', value: 100_000_000 }
+      ])
+
+      const { fee, activationFee } = await account.quoteSendTransaction(tx)
+
+      expect(getChainParametersMock).toHaveBeenCalledTimes(1)
+      expect(fee).toBe(100_000_000n)
+      expect(activationFee).toBe(0n)
+    })
+
+    test('should include memo and multi-signature fees when present', async () => {
+      const tx = {
+        txID: 'memo-multi-tx-id',
+        raw_data: {
+          data: '68656c6c6f',
+          contract: [{
+            type: 'TransferContract',
+            parameter: {
+              value: {
+                amount: 1_000_000,
+                owner_address: TronWeb.address.toHex(ADDRESS),
+                to_address: TronWeb.address.toHex(RECIPIENT)
+              }
+            }
+          }]
+        },
+        raw_data_hex: '0a' + '00'.repeat(100),
+        signature: ['sig1', 'sig2']
+      }
+
+      getAccountMock.mockResolvedValue({ address: RECIPIENT })
+      getAccountResourcesMock.mockResolvedValue({ freeNetLimit: 5000, freeNetUsed: 0, NetLimit: 0, NetUsed: 0 })
+      getChainParametersMock.mockResolvedValue([
+        { key: 'getMemoFee', value: 1_000_000 },
+        { key: 'getMultiSignFee', value: 1_000_000 }
+      ])
+
+      const { fee, activationFee } = await account.quoteSendTransaction(tx)
+
+      expect(getChainParametersMock).toHaveBeenCalledTimes(1)
+      expect(fee).toBe(2_000_000n)
+      expect(activationFee).toBe(0n)
+    })
+
+    test('should treat AccountCreateContract for a new account as activation', async () => {
+      const tx = {
+        txID: 'create-acct-tx-id',
+        raw_data: {
+          contract: [{
+            type: 'AccountCreateContract',
+            parameter: {
+              value: {
+                owner_address: TronWeb.address.toHex(ADDRESS),
+                account_address: TronWeb.address.toHex(RECIPIENT)
+              }
+            }
+          }]
+        },
+        raw_data_hex: '0a' + '00'.repeat(100)
+      }
+
+      getAccountMock.mockResolvedValue({})
+      getAccountResourcesMock.mockResolvedValue({ freeNetLimit: 5000, freeNetUsed: 0, NetLimit: 0, NetUsed: 0 })
+
+      const { fee, activationFee } = await account.quoteSendTransaction(tx)
+
+      expect(getAccountMock).toHaveBeenCalledWith(TronWeb.address.toHex(RECIPIENT))
+      expect(getChainParametersMock).not.toHaveBeenCalled()
+      expect(fee).toBe(1_100_000n)
+      expect(activationFee).toBe(1_000_000n)
+    })
+
+    test.each([
+      ['WitnessCreateContract', 'getAccountUpgradeCost', 9_999_000_000],
+      ['AssetIssueContract', 'getAssetIssueFee', 1_024_000_000],
+      ['ExchangeCreateContract', 'getExchangeCreateFee', 1_024_000_000]
+    ])('should include fixed network fee for %s', async (contractType, paramKey, paramValue) => {
+      const tx = {
+        txID: 'rare-tx-id',
+        raw_data: {
+          contract: [{
+            type: contractType,
+            parameter: { value: { owner_address: TronWeb.address.toHex(ADDRESS) } }
+          }]
+        },
+        raw_data_hex: '0a' + '00'.repeat(100)
+      }
+
+      getAccountResourcesMock.mockResolvedValue({ freeNetLimit: 5000, freeNetUsed: 0, NetLimit: 0, NetUsed: 0 })
+      getChainParametersMock.mockResolvedValue([{ key: paramKey, value: paramValue }])
+
+      const { fee, activationFee } = await account.quoteSendTransaction(tx)
+
+      expect(getChainParametersMock).toHaveBeenCalledTimes(1)
+      expect(fee).toBe(BigInt(paramValue))
+      expect(activationFee).toBe(0n)
+    })
+
+    test('should not fetch chain parameters for a plain TRX transfer', async () => {
+      sendTrxMock.mockResolvedValue(transferTx(RECIPIENT))
+      getAccountMock.mockResolvedValue({ address: RECIPIENT })
+      getAccountResourcesMock.mockResolvedValue({ freeNetLimit: 5000, freeNetUsed: 0, NetLimit: 0, NetUsed: 0 })
+
+      const { fee, activationFee } = await account.quoteSendTransaction({ to: RECIPIENT, value: 1_000_000 })
+
+      expect(getChainParametersMock).not.toHaveBeenCalled()
+      expect(fee).toBe(0n)
+      expect(activationFee).toBe(0n)
+    })
+
     test('should quote a smart contract call (energy + bandwidth, no activation fee)', async () => {
       const CONTRACT = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t'
       const CALL = {
